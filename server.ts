@@ -3,22 +3,52 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI } from '@google/genai';
+import Anthropic from '@anthropic-ai/sdk';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+const CLAUDE_MODEL = 'claude-opus-5-6';
+
+// Resolves credentials from ANTHROPIC_API_KEY, or from an `ant auth login` profile.
+const anthropic = new Anthropic();
+
+/** An AI failure whose message is safe to show in the app. */
+class AiResponseError extends Error {}
+
+/** Asks Claude for a reply matching `schema` and returns the parsed JSON. */
+async function generateJson<T>(options: {
+  system: string;
+  prompt: string;
+  effort: 'low' | 'medium' | 'high';
+  schema: Record<string, unknown>;
+}): Promise<T> {
+  const response = await anthropic.beta.messages.create({
+    model: CLAUDE_MODEL,
+    max_tokens: 16000,
+    system: options.system,
+    messages: [{ role: 'user', content: options.prompt }],
+    output_config: {
+      effort: options.effort,
+      format: { type: 'json_schema', schema: options.schema },
+    },
+    // If a safety classifier declines the request, retry it on another Claude model.
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
   });
+
+  if (response.stop_reason === 'refusal') {
+    throw new AiResponseError('Claude could not help with this request. Try rewording your entries.');
+  }
+  // Any other stop reason (e.g. max_tokens, schema_enforcement_failed) means the JSON is unusable.
+  const text = response.content.findLast((block) => block.type === 'text')?.text;
+  if (response.stop_reason !== 'end_turn' || !text) {
+    console.error(`Claude returned no usable output (stop_reason: ${response.stop_reason})`);
+    throw new AiResponseError('Claude returned an incomplete response. Please try again.');
+  }
+  return JSON.parse(text) as T;
 }
 
 function clampStr(value: unknown, maxLen: number): string {
@@ -43,37 +73,36 @@ function quarterForMonthKey(monthKey: string): string {
 }
 
 function extractErrorMessage(error: unknown): { status: number; message: string } {
-  const raw = error instanceof Error ? error.message : String(error);
-  if (raw.includes('429') || raw.includes('RESOURCE_EXHAUSTED')) {
+  if (error instanceof AiResponseError) {
+    return { status: 502, message: error.message };
+  }
+  if (error instanceof Anthropic.CredentialsError) {
     return {
-      status: 429,
-      message: 'Gemini API quota reached. Please check your plan or try again shortly.',
+      status: 503,
+      message: 'Claude is not set up yet. Add ANTHROPIC_API_KEY to the .env file on the server and restart it.',
     };
   }
-  if (raw.includes('403') || raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID')) {
+  // Details go to the server log only; the browser gets a readable summary.
+  console.error('Claude request failed:', error);
+  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
     return {
-      status: 403,
-      message: 'Gemini API key could not be verified. Please check Settings > Secrets.',
+      status: 503,
+      message: 'Claude API credentials were rejected. Check ANTHROPIC_API_KEY on the server.',
     };
   }
-  return {
-    status: 500,
-    message: raw.slice(0, 260) || 'Unable to generate your 2027 plan right now.',
-  };
+  if (error instanceof Anthropic.RateLimitError) {
+    return { status: 429, message: 'Claude API rate limit reached. Please try again shortly.' };
+  }
+  if (error instanceof Anthropic.APIConnectionError) {
+    return { status: 502, message: 'Could not reach the Claude API. Please try again.' };
+  }
+  return { status: 500, message: 'Unable to generate a response right now. Please try again.' };
 }
 
 const app = express();
 app.use(express.json({ limit: '256kb' }));
 
 app.post('/api/roadmap/generate', async (req, res) => {
-  const ai = getGeminiClient();
-  if (!ai) {
-    res.status(503).json({
-      error: 'Gemini API key is not configured. Please attach a key in Settings > Secrets.',
-    });
-    return;
-  }
-
   const body = (req.body ?? {}) as {
     yearFocusWord?: string;
     yearIntention?: string;
@@ -139,73 +168,7 @@ app.post('/api/roadmap/generate', async (req, res) => {
   ].join('\n');
 
   try {
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      system_instruction:
-        'You are a thoughtful, practical life planning coach. Write in clear, calm, natural human prose — no hype, no corporate buzzwords, no emojis. Keep themes concise and philosophies grounded and actionable.',
-      input: prompt,
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            quarters: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  quarter: { type: 'string', enum: ['Q1', 'Q2', 'Q3', 'Q4'] },
-                  theme: { type: 'string' },
-                  philosophy: { type: 'string' },
-                  focusSummary: { type: 'string' },
-                },
-                required: ['quarter', 'theme', 'philosophy', 'focusSummary'],
-              },
-            },
-            milestoneAssignments: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  milestoneId: { type: 'string' },
-                  quarter: { type: 'string', enum: ['Q1', 'Q2', 'Q3', 'Q4'] },
-                  suggestedDate: { type: 'string' },
-                },
-                required: ['milestoneId', 'quarter', 'suggestedDate'],
-              },
-            },
-            months: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  monthKey: { type: 'string' },
-                  quarter: { type: 'string', enum: ['Q1', 'Q2', 'Q3', 'Q4'] },
-                  theme: { type: 'string' },
-                  focusNote: { type: 'string' },
-                  actionSteps: {
-                    type: 'array',
-                    items: { type: 'string' },
-                  },
-                },
-                required: ['monthKey', 'quarter', 'theme', 'focusNote', 'actionSteps'],
-              },
-            },
-          },
-          required: ['quarters', 'milestoneAssignments', 'months'],
-        },
-      },
-    });
-
-    const jsonText = interaction.output_text?.trim();
-    if (!jsonText) {
-      res.status(502).json({ error: 'Gemini returned an empty response. Please try again.' });
-      return;
-    }
-
-    const parsed = JSON.parse(jsonText) as {
+    const parsed = await generateJson<{
       quarters?: Array<{ quarter?: string; theme?: string; philosophy?: string; focusSummary?: string }>;
       milestoneAssignments?: Array<{ milestoneId?: string; quarter?: string; suggestedDate?: string }>;
       months?: Array<{
@@ -215,7 +178,64 @@ app.post('/api/roadmap/generate', async (req, res) => {
         focusNote?: string;
         actionSteps?: string[];
       }>;
-    };
+    }>({
+      system:
+        'You are a thoughtful, practical life planning coach. Write in clear, calm, natural human prose — no hype, no corporate buzzwords, no emojis. Keep themes concise and philosophies grounded and actionable.',
+      prompt,
+      effort: 'medium',
+      schema: {
+        type: 'object',
+        properties: {
+          quarters: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                quarter: { type: 'string', enum: ['Q1', 'Q2', 'Q3', 'Q4'] },
+                theme: { type: 'string' },
+                philosophy: { type: 'string' },
+                focusSummary: { type: 'string' },
+              },
+              required: ['quarter', 'theme', 'philosophy', 'focusSummary'],
+              additionalProperties: false,
+            },
+          },
+          milestoneAssignments: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                milestoneId: { type: 'string' },
+                quarter: { type: 'string', enum: ['Q1', 'Q2', 'Q3', 'Q4'] },
+                suggestedDate: { type: 'string' },
+              },
+              required: ['milestoneId', 'quarter', 'suggestedDate'],
+              additionalProperties: false,
+            },
+          },
+          months: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                monthKey: { type: 'string' },
+                quarter: { type: 'string', enum: ['Q1', 'Q2', 'Q3', 'Q4'] },
+                theme: { type: 'string' },
+                focusNote: { type: 'string' },
+                actionSteps: {
+                  type: 'array',
+                  items: { type: 'string' },
+                },
+              },
+              required: ['monthKey', 'quarter', 'theme', 'focusNote', 'actionSteps'],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['quarters', 'milestoneAssignments', 'months'],
+        additionalProperties: false,
+      },
+    });
 
     const sanitizedQuarters = ['Q1', 'Q2', 'Q3', 'Q4'].map((q) => {
       const found = (parsed.quarters ?? []).find((item) => item.quarter === q);
@@ -267,14 +287,6 @@ app.post('/api/roadmap/generate', async (req, res) => {
 });
 
 app.post('/api/milestones/generate', async (req, res) => {
-  const ai = getGeminiClient();
-  if (!ai) {
-    res.status(503).json({
-      error: 'Gemini API key is not configured. Please attach a key in Settings > Secrets.',
-    });
-    return;
-  }
-
   const body = (req.body ?? {}) as {
     yearFocusWord?: string;
     yearIntention?: string;
@@ -339,46 +351,35 @@ app.post('/api/milestones/generate', async (req, res) => {
   ].join('\n');
 
   try {
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      system_instruction:
+    const parsed = await generateJson<{
+      milestones?: Array<{ goalKey?: string; title?: string; date?: string; note?: string }>;
+    }>({
+      system:
         'You are a practical personal planning coach. Break each goal into only the natural checkpoints needed to reach it — concise, grounded, realistic, and sequenced across 2027.',
-      input: prompt,
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            milestones: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  goalKey: { type: 'string' },
-                  title: { type: 'string' },
-                  date: { type: 'string' },
-                  note: { type: 'string' },
-                },
-                required: ['goalKey', 'title', 'date', 'note'],
+      prompt,
+      effort: 'medium',
+      schema: {
+        type: 'object',
+        properties: {
+          milestones: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                goalKey: { type: 'string' },
+                title: { type: 'string' },
+                date: { type: 'string' },
+                note: { type: 'string' },
               },
+              required: ['goalKey', 'title', 'date', 'note'],
+              additionalProperties: false,
             },
           },
-          required: ['milestones'],
         },
+        required: ['milestones'],
+        additionalProperties: false,
       },
     });
-
-    const jsonText = interaction.output_text?.trim();
-    if (!jsonText) {
-      res.status(502).json({ error: 'Gemini returned an empty response. Please try again.' });
-      return;
-    }
-
-    const parsed = JSON.parse(jsonText) as {
-      milestones?: Array<{ goalKey?: string; title?: string; date?: string; note?: string }>;
-    };
 
     const goalByKey = new Map(goals.map((g) => [g.key, g]));
     const dateRegex = /^2027-[0-9]{2}-[0-9]{2}$/;
@@ -414,14 +415,6 @@ app.post('/api/milestones/generate', async (req, res) => {
 });
 
 app.post('/api/weekly/review', async (req, res) => {
-  const ai = getGeminiClient();
-  if (!ai) {
-    res.status(503).json({
-      error: 'Gemini API key is not configured. Please attach a key in Settings > Secrets.',
-    });
-    return;
-  }
-
   const body = (req.body ?? {}) as {
     weekStart?: string;
     overallStatus?: string;
@@ -448,33 +441,21 @@ app.post('/api/weekly/review', async (req, res) => {
   ].join('\n');
 
   try {
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      system_instruction:
+    const parsed = await generateJson<{ advice?: string; prioritySuggestion?: string }>({
+      system:
         'You are a grounded personal planning partner. Give calm, direct, realistic adjustments tailored to the user’s actual pace status.',
-      input: prompt,
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: {
-          type: 'object',
-          properties: {
-            advice: { type: 'string' },
-            prioritySuggestion: { type: 'string' },
-          },
-          required: ['advice', 'prioritySuggestion'],
+      prompt,
+      effort: 'medium',
+      schema: {
+        type: 'object',
+        properties: {
+          advice: { type: 'string' },
+          prioritySuggestion: { type: 'string' },
         },
+        required: ['advice', 'prioritySuggestion'],
+        additionalProperties: false,
       },
     });
-
-    const jsonText = interaction.output_text?.trim();
-    if (!jsonText) {
-      res.status(502).json({ error: 'Gemini returned an empty response. Please try again.' });
-      return;
-    }
-
-    const parsed = JSON.parse(jsonText) as { advice?: string; prioritySuggestion?: string };
     const advice = clampStr(parsed.advice, 1500);
     const priority = clampStr(parsed.prioritySuggestion, 400);
     const combined = priority ? `${advice}\n\nNext-week focus: ${priority}` : advice;
