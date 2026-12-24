@@ -12,11 +12,9 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
     "date-fns": "^4.4.0",
-    "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "firebase": "^13.5.1",
     "lucide-react": "^0.546.0",

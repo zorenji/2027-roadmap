@@ -15,11 +15,9 @@ import {
   Habit,
   MetricCategory,
   Milestone,
-  MonthlyPlan,
   PaceStatus,
   Pillar,
   Quarter,
-  QuarterlyPlan,
   SCHEMA_LIMITS,
   ThemeMode,
   UserProfile,
@@ -27,7 +25,6 @@ import {
   getQuarterFromDate,
 } from '../types/life';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import type { GeneratedRoadmapResponse } from './aiApi';
 
 export function makeSafeId(prefix: string): string {
   const random =
@@ -421,36 +418,6 @@ export async function deleteMilestone(milestoneId: string): Promise<void> {
   }
 }
 
-export async function createMilestonesBatch(uid: string, items: MilestoneInput[]): Promise<void> {
-  const cleanItems = items.slice(0, 60);
-  if (cleanItems.length === 0) return;
-  const batch = writeBatch(db);
-  for (const input of cleanItems) {
-    const id = makeSafeId('ms');
-    const date = assertValidDate(input.date, '2027-06-30');
-    const quarter = getQuarterFromDate(date);
-    const customCategory =
-      input.pillar === 'custom' ? clampString(input.customCategory ?? '', SCHEMA_LIMITS.customCategoryLenMax) : '';
-    batch.set(doc(db, 'milestones', id), {
-      ownerId: uid,
-      title: clampString(input.title, SCHEMA_LIMITS.milestoneTitleMax) || 'Milestone',
-      date,
-      quarter,
-      pillar: input.pillar,
-      ...(customCategory ? { customCategory } : {}),
-      completed: Boolean(input.completed),
-      note: clampString(input.note, SCHEMA_LIMITS.milestoneNoteMax),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-  }
-  try {
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, 'milestones/batch');
-  }
-}
-
 // ---- Onboarding Batch Save ----
 export interface OnboardingGoalDraft {
   draftId?: string;
@@ -483,13 +450,8 @@ export async function saveOnboardingSetup(
     goals: OnboardingGoalDraft[];
     milestones: OnboardingMilestoneDraft[];
   }
-): Promise<{
-  savedGoals: Array<Pick<Goal, 'id' | 'title' | 'pillar' | 'quarter' | 'currentValue' | 'targetValue' | 'unit'>>;
-  savedMilestones: Array<Pick<Milestone, 'id' | 'title' | 'pillar' | 'quarter' | 'date' | 'note'>>;
-}> {
+): Promise<void> {
   const batch = writeBatch(db);
-  const savedGoals: Array<Pick<Goal, 'id' | 'title' | 'pillar' | 'quarter' | 'currentValue' | 'targetValue' | 'unit'>> = [];
-  const savedMilestones: Array<Pick<Milestone, 'id' | 'title' | 'pillar' | 'quarter' | 'date' | 'note'>> = [];
 
   for (const g of payload.goals.slice(0, 24)) {
     const title = clampString(g.title, SCHEMA_LIMITS.goalTitleMax);
@@ -521,7 +483,6 @@ export async function saveOnboardingSetup(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    savedGoals.push({ id, title, pillar: g.pillar, quarter: g.quarter, currentValue: 0, targetValue: isQuantified ? rawTarget : 0, unit });
   }
 
   for (const m of payload.milestones.slice(0, 60)) {
@@ -545,7 +506,6 @@ export async function saveOnboardingSetup(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    savedMilestones.push({ id, title, pillar: m.pillar, quarter, date, note });
   }
 
   const cleanCustomCats = payload.customCategories
@@ -565,89 +525,12 @@ export async function saveOnboardingSetup(
 
   try {
     await batch.commit();
-    return { savedGoals, savedMilestones };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}/onboarding`);
   }
 }
 
 // ---- Quarterly & Monthly Roadmap Persistence ----
-export async function applyGeneratedRoadmap(
-  uid: string,
-  generated: GeneratedRoadmapResponse,
-  existingQuarters: QuarterlyPlan[],
-  existingMonths: MonthlyPlan[],
-  existingMilestones: Array<{ id: string }>
-): Promise<void> {
-  const batch = writeBatch(db);
-  const existingQSet = new Set(existingQuarters.map((q) => q.id));
-  const existingMSet = new Set(existingMonths.map((m) => m.id));
-  const validMilestoneSet = new Set(existingMilestones.map((m) => m.id));
-
-  for (const q of generated.quarters) {
-    const id = `${uid}_${q.quarter}`.slice(0, SCHEMA_LIMITS.idMaxLength);
-    const ref = doc(db, 'quarterlyPlans', id);
-    const theme = clampString(q.theme, SCHEMA_LIMITS.planThemeMax) || `${q.quarter} Focus`;
-    const philosophy = clampString(q.philosophy, SCHEMA_LIMITS.planPhilosophyMax);
-    const focusSummary = clampString(q.focusSummary, SCHEMA_LIMITS.planFocusSummaryMax);
-    if (existingQSet.has(id)) {
-      batch.update(ref, { theme, philosophy, focusSummary, updatedAt: serverTimestamp() });
-    } else {
-      batch.set(ref, {
-        ownerId: uid,
-        quarter: q.quarter,
-        theme,
-        philosophy,
-        focusSummary,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-  }
-
-  for (const m of generated.months) {
-    const safeKey = SCHEMA_LIMITS.monthKeyPattern.test(m.monthKey) ? m.monthKey : '2027-01';
-    const id = `${uid}_${safeKey}`.slice(0, SCHEMA_LIMITS.idMaxLength);
-    const ref = doc(db, 'monthlyPlans', id);
-    const theme = clampString(m.theme, SCHEMA_LIMITS.planThemeMax) || safeKey;
-    const focusNote = clampString(m.focusNote, SCHEMA_LIMITS.monthFocusNoteMax);
-    const actionSteps = m.actionSteps
-      .map((s) => clampString(s, SCHEMA_LIMITS.monthActionStepLenMax))
-      .filter(Boolean)
-      .slice(0, SCHEMA_LIMITS.monthActionStepsMax);
-    if (existingMSet.has(id)) {
-      batch.update(ref, { theme, focusNote, actionSteps, updatedAt: serverTimestamp() });
-    } else {
-      batch.set(ref, {
-        ownerId: uid,
-        monthKey: safeKey,
-        quarter: m.quarter,
-        theme,
-        focusNote,
-        actionSteps,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-  }
-
-  for (const assign of generated.milestoneAssignments) {
-    if (!validMilestoneSet.has(assign.milestoneId)) continue;
-    const date = assertValidDate(assign.suggestedDate, '2027-03-31');
-    batch.update(doc(db, 'milestones', assign.milestoneId), {
-      quarter: assign.quarter,
-      date,
-      updatedAt: serverTimestamp(),
-    });
-  }
-
-  try {
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'quarterlyPlans/monthlyPlans');
-  }
-}
-
 export async function saveQuarterlyPlan(
   uid: string,
   quarter: Quarter,

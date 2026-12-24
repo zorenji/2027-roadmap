@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Wand2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   Goal,
   PACE_STATUS_META,
@@ -15,7 +15,6 @@ import {
   getWeekStartIso,
   isGoalQuantified,
 } from '../types/life';
-import { generateWeeklyReview } from '../lib/aiApi';
 
 interface WeeklyCheckinViewProps {
   goals: Goal[];
@@ -57,11 +56,9 @@ export function WeeklyCheckinView({
   const [wins, setWins] = useState('');
   const [blockers, setBlockers] = useState('');
   const [nextWeekFocus, setNextWeekFocus] = useState('');
-  const [aiAdvice, setAiAdvice] = useState('');
+  const [adjustmentNotes, setAdjustmentNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
-  const [reviewingAi, setReviewingAi] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     if (existing) {
@@ -69,16 +66,15 @@ export function WeeklyCheckinView({
       setWins(existing.wins);
       setBlockers(existing.blockers);
       setNextWeekFocus(existing.nextWeekFocus);
-      setAiAdvice(existing.aiAdvice);
+      setAdjustmentNotes(existing.aiAdvice);
     } else {
       setOverallStatus('on_track');
       setWins('');
       setBlockers('');
       setNextWeekFocus('');
-      setAiAdvice('');
+      setAdjustmentNotes('');
     }
     setSavedFlag(false);
-    setAiError(null);
   }, [existing, weekStart]);
 
   const activeGoals = useMemo(() => goals.filter((g) => g.status !== 'paused'), [goals]);
@@ -88,30 +84,6 @@ export function WeeklyCheckinView({
     const on = activeGoals.length - ahead - off;
     return { ahead, on, off };
   }, [activeGoals]);
-
-  const handleGetAiReview = async () => {
-    setReviewingAi(true);
-    setAiError(null);
-    try {
-      const advice = await generateWeeklyReview({
-        weekStart,
-        overallStatus,
-        goals: activeGoals.map((g) => ({
-          title: g.title,
-          paceStatus: g.paceStatus ?? 'on_track',
-          progressPct: computeGoalProgress(g),
-        })),
-        wins,
-        blockers,
-        nextWeekFocus,
-      });
-      setAiAdvice(advice);
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'Unable to generate weekly review.');
-    } finally {
-      setReviewingAi(false);
-    }
-  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,7 +99,7 @@ export function WeeklyCheckinView({
           blockers,
           nextWeekFocus,
           goalSnapshot,
-          aiAdvice,
+          aiAdvice: adjustmentNotes,
         },
         Boolean(existing)
       );
@@ -328,34 +300,17 @@ export function WeeklyCheckinView({
               />
             </div>
 
-            {/* Optional AI Review */}
             <div className="pt-3 border-t border-[#E4E7EC] dark:border-[#1E293B]">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <label htmlFor="wk-advice" className="text-xs font-medium text-[#334155] dark:text-[#CBD5E1]">
-                  Adjustment notes (AI-assisted &amp; editable)
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void handleGetAiReview()}
-                  disabled={reviewingAi}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1D4ED8] dark:text-[#60A5FA] hover:underline disabled:opacity-50 cursor-pointer"
-                >
-                  <Wand2 className="w-3.5 h-3.5" />
-                  {reviewingAi ? 'Analyzing...' : 'Get AI adjustment'}
-                </button>
-              </div>
-              {aiError && (
-                <p className="mb-2 text-xs text-[#B91C1C] dark:text-[#FCA5A5]" role="alert">
-                  {aiError}
-                </p>
-              )}
+              <label htmlFor="wk-advice" className="block text-xs font-medium text-[#334155] dark:text-[#CBD5E1] mb-2">
+                Adjustment notes
+              </label>
               <textarea
                 id="wk-advice"
                 rows={3}
                 maxLength={SCHEMA_LIMITS.weeklyAdviceMax}
-                value={aiAdvice}
-                onChange={(e) => setAiAdvice(e.target.value)}
-                placeholder="Click 'Get AI adjustment' for tailored advice, or write your own coaching note."
+                value={adjustmentNotes}
+                onChange={(e) => setAdjustmentNotes(e.target.value)}
+                placeholder="What will you adjust next week, and why?"
                 className="w-full px-3.5 py-2 text-sm bg-[#F7F8FA] dark:bg-[#0B0F17] border border-[#E4E7EC] dark:border-[#1E293B] rounded-lg resize-y"
               />
             </div>

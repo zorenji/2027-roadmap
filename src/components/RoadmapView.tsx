@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Pencil, Wand2 } from 'lucide-react';
+import { Check, Pencil } from 'lucide-react';
 import {
   Goal,
   Milestone,
@@ -16,9 +16,6 @@ interface RoadmapViewProps {
   quarterlyPlans: QuarterlyPlan[];
   goals: Goal[];
   milestones: Milestone[];
-  generating: boolean;
-  generationError: string | null;
-  onGenerateRoadmap: () => Promise<void>;
   onSaveQuarter: (
     quarter: Quarter,
     input: { theme: string; philosophy: string; focusSummary: string },
@@ -39,9 +36,6 @@ export function RoadmapView({
   quarterlyPlans,
   goals,
   milestones,
-  generating,
-  generationError,
-  onGenerateRoadmap,
   onSaveQuarter,
   onMoveMilestoneQuarter,
   onToggleMilestone,
@@ -88,34 +82,16 @@ export function RoadmapView({
             Set a theme and personal philosophy for each quarter, and balance milestones across 2027.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void onGenerateRoadmap()}
-          disabled={generating}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Wand2 className="w-4 h-4" />
-          {generating ? 'Generating Plan...' : quarterlyPlans.length > 0 ? 'Regenerate with AI' : 'Generate AI Roadmap'}
-        </button>
       </div>
 
-      {generationError && (
-        <div
-          className="bg-[#FEF2F2] dark:bg-[#7F1D1D]/20 border border-[#FECACA] dark:border-[#991B1B] rounded-xl px-5 py-3.5 text-sm text-[#B91C1C] dark:text-[#FCA5A5]"
-          role="alert"
-        >
-          {generationError}
-        </div>
-      )}
-
-      {quarterlyPlans.length === 0 && !generating && (
+      {quarterlyPlans.length === 0 && (
         <div className="bg-white dark:bg-[#111827] border border-[#E4E7EC] dark:border-[#1E293B] rounded-xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="max-w-xl">
             <h2 className="font-display text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
               Your quarterly themes aren&apos;t set yet
             </h2>
             <p className="mt-1 text-sm text-[#475569] dark:text-[#94A3B8]">
-              Generate an AI-crafted 2027 roadmap based on your {goals.length} goals and {milestones.length} milestones, or click Edit on any quarter below to write your own.
+              Click Edit on any quarter below to write its theme, philosophy, and focus.
             </p>
           </div>
         </div>

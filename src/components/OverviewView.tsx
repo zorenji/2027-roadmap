@@ -237,7 +237,7 @@ export function OverviewView({
               Start shaping your 2027
             </h2>
             <p className="mt-1.5 text-sm text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-              Your dashboard is ready for 2027. Walk through the setup questionnaire to choose your focus areas, confirm goals and milestones, and generate your quarterly roadmap.
+              Your dashboard is ready for 2027. Walk through the setup questionnaire to choose your focus areas, confirm goals, and add milestones for the year.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">

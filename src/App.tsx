@@ -40,12 +40,10 @@ import {
 import {
   OnboardingGoalDraft,
   OnboardingMilestoneDraft,
-  applyGeneratedRoadmap,
   createGoal,
   createHabit,
   createMetricLog,
   createMilestone,
-  createMilestonesBatch,
   deleteGoal,
   deleteHabit,
   deleteJournalEntry,
@@ -67,7 +65,6 @@ import {
   updateMilestone,
   updateUserPreferences,
 } from './lib/dataService';
-import { generateAnnualRoadmap } from './lib/aiApi';
 import {
   AppView,
   Goal,
@@ -158,8 +155,6 @@ function HorizonWorkspace() {
   const [activeView, setActiveView] = useState<AppView>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dataLoading, setDataLoading] = useState(true);
-  const [generatingRoadmap, setGeneratingRoadmap] = useState(false);
-  const [generationError, setGenerationError] = useState<string | null>(null);
 
   const temporal = useMemo(() => get2027TemporalStatus(new Date()), []);
 
@@ -363,57 +358,16 @@ function HorizonWorkspace() {
     setProfile((prev) => (prev ? { ...prev, yearFocusWord, yearIntention } : prev));
   };
 
-  const handleGenerateRoadmapFromLive = async () => {
+  const handleCompleteOnboarding = async (payload: {
+    focusCategories: Pillar[];
+    customCategories: string[];
+    yearFocusWord: string;
+    yearIntention: string;
+    goals: OnboardingGoalDraft[];
+    milestones: OnboardingMilestoneDraft[];
+  }) => {
     if (!uid) return;
-    setGeneratingRoadmap(true);
-    setGenerationError(null);
-    try {
-      const generated = await generateAnnualRoadmap({
-        yearFocusWord: profile?.yearFocusWord || 'Clarity',
-        yearIntention: profile?.yearIntention || '',
-        focusCategories: [
-          ...(profile?.focusCategories ?? []).filter((c) => c !== 'custom'),
-          ...(profile?.customCategories ?? []),
-        ],
-        goals: goals.map((g) => ({
-          id: g.id,
-          title: g.title,
-          pillar: g.pillar,
-          quarter: g.quarter,
-          currentValue: g.currentValue,
-          targetValue: g.targetValue,
-          unit: g.unit,
-        })),
-        milestones: milestones.map((m) => ({
-          id: m.id,
-          title: m.title,
-          pillar: m.pillar,
-          quarter: m.quarter,
-          date: m.date,
-          note: m.note,
-        })),
-      });
-      await applyGeneratedRoadmap(uid, generated, quarterlyPlans, monthlyPlans, milestones);
-    } catch (err) {
-      setGenerationError(err instanceof Error ? err.message : 'Unable to generate roadmap right now.');
-    } finally {
-      setGeneratingRoadmap(false);
-    }
-  };
-
-  const handleCompleteOnboarding = async (
-    payload: {
-      focusCategories: Pillar[];
-      customCategories: string[];
-      yearFocusWord: string;
-      yearIntention: string;
-      goals: OnboardingGoalDraft[];
-      milestones: OnboardingMilestoneDraft[];
-    },
-    generateAi: boolean
-  ) => {
-    if (!uid) return;
-    const { savedGoals, savedMilestones } = await saveOnboardingSetup(uid, payload);
+    await saveOnboardingSetup(uid, payload);
     setProfile((prev) =>
       prev
         ? {
@@ -428,46 +382,7 @@ function HorizonWorkspace() {
         : prev
     );
 
-    if (generateAi) {
-      setGeneratingRoadmap(true);
-      setGenerationError(null);
-      try {
-        const generated = await generateAnnualRoadmap({
-          yearFocusWord: payload.yearFocusWord,
-          yearIntention: payload.yearIntention,
-          focusCategories: [...payload.focusCategories, ...payload.customCategories],
-          goals: [...goals, ...savedGoals].map((g) => ({
-            id: g.id,
-            title: g.title,
-            pillar: g.pillar,
-            quarter: g.quarter,
-            currentValue: g.currentValue,
-            targetValue: g.targetValue,
-            unit: g.unit,
-          })),
-          milestones: [...milestones, ...savedMilestones].map((m) => ({
-            id: m.id,
-            title: m.title,
-            pillar: m.pillar,
-            quarter: m.quarter,
-            date: m.date,
-            note: m.note,
-          })),
-        });
-        await applyGeneratedRoadmap(uid, generated, quarterlyPlans, monthlyPlans, [
-          ...milestones,
-          ...savedMilestones,
-        ]);
-        setActiveView('roadmap');
-      } catch (err) {
-        setGenerationError(err instanceof Error ? err.message : 'Roadmap generation failed.');
-        setActiveView('roadmap');
-      } finally {
-        setGeneratingRoadmap(false);
-      }
-    } else {
-      setActiveView('overview');
-    }
+    setActiveView('overview');
     setShowOnboarding(false);
   };
 
@@ -723,9 +638,6 @@ function HorizonWorkspace() {
                   quarterlyPlans={quarterlyPlans}
                   goals={goals}
                   milestones={milestones}
-                  generating={generatingRoadmap}
-                  generationError={generationError}
-                  onGenerateRoadmap={handleGenerateRoadmapFromLive}
                   onSaveQuarter={(quarter, input, exists) =>
                     saveQuarterlyPlan(uid, quarter, input, exists)
                   }
@@ -741,9 +653,6 @@ function HorizonWorkspace() {
                   monthlyPlans={monthlyPlans}
                   quarterlyPlans={quarterlyPlans}
                   milestones={milestones}
-                  generating={generatingRoadmap}
-                  generationError={generationError}
-                  onGenerateRoadmap={handleGenerateRoadmapFromLive}
                   onSaveMonth={(monthKey, quarter, input, exists) =>
                     saveMonthlyPlan(uid, monthKey, quarter, input, exists)
                   }
@@ -781,14 +690,10 @@ function HorizonWorkspace() {
               {activeView === 'milestones' && (
                 <MilestonesView
                   milestones={milestones}
-                  goals={goals}
-                  yearFocusWord={profile?.yearFocusWord}
-                  yearIntention={profile?.yearIntention}
                   customCategories={profile?.customCategories}
                   onCreate={async (input) => {
                     await createMilestone(uid, input);
                   }}
-                  onCreateBatch={(items) => createMilestonesBatch(uid, items)}
                   onUpdate={(milestoneId, input) => updateMilestone(milestoneId, input)}
                   onToggleComplete={(ms) => toggleMilestoneComplete(ms)}
                   onDelete={(milestoneId) => deleteMilestone(milestoneId)}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Wand2, X } from 'lucide-react';
+import { Pencil, Plus, X } from 'lucide-react';
 import {
   FULL_MONTH_LABELS_2027,
   MONTH_KEYS_2027,
@@ -20,9 +20,6 @@ interface MonthlyViewProps {
   monthlyPlans: MonthlyPlan[];
   quarterlyPlans: QuarterlyPlan[];
   milestones: Milestone[];
-  generating: boolean;
-  generationError: string | null;
-  onGenerateRoadmap: () => Promise<void>;
   onSaveMonth: (
     monthKey: string,
     quarter: Quarter,
@@ -35,9 +32,6 @@ export function MonthlyView({
   monthlyPlans,
   quarterlyPlans,
   milestones,
-  generating,
-  generationError,
-  onGenerateRoadmap,
   onSaveMonth,
 }: MonthlyViewProps) {
   const [quarterFilter, setQuarterFilter] = useState<Quarter | 'all'>('all');
@@ -102,25 +96,7 @@ export function MonthlyView({
             Quarterly milestones broken down into practical, editable steps for each month.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void onGenerateRoadmap()}
-          disabled={generating}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Wand2 className="w-4 h-4" />
-          {generating ? 'Generating...' : monthlyPlans.length > 0 ? 'Regenerate Monthly Plan' : 'Generate Monthly Plan'}
-        </button>
       </div>
-
-      {generationError && (
-        <div
-          className="bg-[#FEF2F2] dark:bg-[#7F1D1D]/20 border border-[#FECACA] dark:border-[#991B1B] rounded-xl px-5 py-3.5 text-sm text-[#B91C1C] dark:text-[#FCA5A5]"
-          role="alert"
-        >
-          {generationError}
-        </div>
-      )}
 
       {/* Quarter Filter */}
       <div className="flex items-center gap-1 p-1 bg-white dark:bg-[#111827] border border-[#E4E7EC] dark:border-[#1E293B] rounded-lg w-fit">
