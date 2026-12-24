@@ -1,11 +1,16 @@
 import type { User } from 'firebase/auth';
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
+  getDocsFromServer,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -24,6 +29,7 @@ import {
   WeeklyCheckin,
   getQuarterFromDate,
 } from '../types/life';
+import type { ExportData } from './csvExport';
 import { db, handleFirestoreError, OperationType } from './firebase';
 
 export function makeSafeId(prefix: string): string {
@@ -731,4 +737,53 @@ export async function deleteMetricLog(metricLogId: string): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
+}
+
+// ---- Export ----
+/**
+ * Loads every document the user owns. Reads from the server without a limit, so it
+ * fails when offline instead of quietly exporting only what this browser has cached.
+ */
+export async function fetchExportData(uid: string): Promise<ExportData> {
+  const loadOwned = async <T>(name: string): Promise<T[]> => {
+    const snap = await getDocsFromServer(query(collection(db, name), where('ownerId', '==', uid)));
+    return snap.docs.map((d) => ({ ...d.data(), id: d.id }) as T);
+  };
+
+  const [
+    profileSnap,
+    goals,
+    habits,
+    habitLogs,
+    milestones,
+    quarterlyPlans,
+    monthlyPlans,
+    weeklyCheckins,
+    journalEntries,
+    metricLogs,
+  ] = await Promise.all([
+    getDocFromServer(doc(db, 'users', uid)),
+    loadOwned<ExportData['goals'][number]>('goals'),
+    loadOwned<ExportData['habits'][number]>('habits'),
+    loadOwned<ExportData['habitLogs'][number]>('habitLogs'),
+    loadOwned<ExportData['milestones'][number]>('milestones'),
+    loadOwned<ExportData['quarterlyPlans'][number]>('quarterlyPlans'),
+    loadOwned<ExportData['monthlyPlans'][number]>('monthlyPlans'),
+    loadOwned<ExportData['weeklyCheckins'][number]>('weeklyCheckins'),
+    loadOwned<ExportData['journalEntries'][number]>('journalEntries'),
+    loadOwned<ExportData['metricLogs'][number]>('metricLogs'),
+  ]);
+
+  return {
+    profile: profileSnap.exists() ? (profileSnap.data() as UserProfile) : null,
+    goals,
+    habits,
+    habitLogs,
+    milestones,
+    quarterlyPlans,
+    monthlyPlans,
+    weeklyCheckins,
+    journalEntries,
+    metricLogs,
+  };
 }

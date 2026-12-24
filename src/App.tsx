@@ -94,6 +94,7 @@ import { MilestonesView } from './components/MilestonesView';
 import { WeeklyCheckinView } from './components/WeeklyCheckinView';
 import { JournalView } from './components/JournalView';
 import { MetricsView } from './components/MetricsView';
+import { ExportDataButton } from './components/ExportDataButton';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
@@ -507,6 +508,8 @@ function HorizonWorkspace() {
           <SlidersHorizontal className="w-4 h-4" />
           <span>2027 Setup Wizard</span>
         </button>
+
+        <ExportDataButton uid={uid} />
 
         <button
           type="button"
