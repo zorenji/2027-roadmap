@@ -7,7 +7,6 @@ import {
 } from 'firebase/auth';
 import {
   collection,
-  limit,
   onSnapshot,
   query,
   where,
@@ -229,7 +228,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'goals'), where('ownerId', '==', uid), limit(100)),
+        query(collection(db, 'goals'), where('ownerId', '==', uid)),
         (snap) => {
           setGoals(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Goal, 'id'>) })));
           setDataLoading(false);
@@ -240,7 +239,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'habits'), where('ownerId', '==', uid), limit(50)),
+        query(collection(db, 'habits'), where('ownerId', '==', uid)),
         (snap) => {
           setHabits(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Habit, 'id'>) })));
         },
@@ -250,7 +249,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'habitLogs'), where('ownerId', '==', uid), limit(1500)),
+        query(collection(db, 'habitLogs'), where('ownerId', '==', uid)),
         (snap) => {
           setHabitLogs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<HabitLog, 'id'>) })));
         },
@@ -260,7 +259,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'milestones'), where('ownerId', '==', uid), limit(100)),
+        query(collection(db, 'milestones'), where('ownerId', '==', uid)),
         (snap) => {
           setMilestones(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Milestone, 'id'>) })));
         },
@@ -270,7 +269,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'quarterlyPlans'), where('ownerId', '==', uid), limit(12)),
+        query(collection(db, 'quarterlyPlans'), where('ownerId', '==', uid)),
         (snap) => {
           setQuarterlyPlans(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<QuarterlyPlan, 'id'>) })));
         },
@@ -280,7 +279,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'monthlyPlans'), where('ownerId', '==', uid), limit(24)),
+        query(collection(db, 'monthlyPlans'), where('ownerId', '==', uid)),
         (snap) => {
           setMonthlyPlans(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MonthlyPlan, 'id'>) })));
         },
@@ -290,7 +289,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'weeklyCheckins'), where('ownerId', '==', uid), limit(80)),
+        query(collection(db, 'weeklyCheckins'), where('ownerId', '==', uid)),
         (snap) => {
           setWeeklyCheckins(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WeeklyCheckin, 'id'>) })));
         },
@@ -300,7 +299,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'journalEntries'), where('ownerId', '==', uid), limit(180)),
+        query(collection(db, 'journalEntries'), where('ownerId', '==', uid)),
         (snap) => {
           setJournalEntries(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<JournalEntry, 'id'>) })));
         },
@@ -310,7 +309,7 @@ function HorizonWorkspace() {
 
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'metricLogs'), where('ownerId', '==', uid), limit(250)),
+        query(collection(db, 'metricLogs'), where('ownerId', '==', uid)),
         (snap) => {
           setMetricLogs(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MetricLog, 'id'>) })));
         },
