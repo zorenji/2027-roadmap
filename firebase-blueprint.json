@@ -1,0 +1,518 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and 2027 preferences stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "yearFocusWord": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "yearIntention": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "starterSeeded": {
+          "type": "boolean"
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "focusCategories": {
+          "type": "array",
+          "description": "Up to 8 selected preset 2027 focus categories."
+        },
+        "customCategories": {
+          "type": "array",
+          "description": "Up to 8 user-defined custom focus area names."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "yearFocusWord", "yearIntention", "theme", "starterSeeded", "createdAt", "updatedAt"]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "An annual or quarterly 2027 goal tracked numerically across a life category.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "pillar": {
+          "type": "string",
+          "enum": ["health", "career", "finance", "learning", "creativity", "home", "relationships", "fun", "custom"]
+        },
+        "customCategory": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "quarter": {
+          "type": "string",
+          "enum": ["Q1", "Q2", "Q3", "Q4", "Annual"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed", "paused"]
+        },
+        "paceStatus": {
+          "type": "string",
+          "enum": ["ahead", "on_track", "off_track"]
+        },
+        "isQuantified": {
+          "type": "boolean"
+        },
+        "currentValue": {
+          "type": "number"
+        },
+        "targetValue": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "targetDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "pillar", "quarter", "status", "currentValue", "targetValue", "unit", "targetDate", "notes", "createdAt", "updatedAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "A recurring daily or weekly habit tracked in 2027.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "pillar": {
+          "type": "string",
+          "enum": ["health", "career", "finance", "learning", "creativity", "home", "relationships", "fun", "custom"]
+        },
+        "customCategory": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "targetDaysPerWeek": {
+          "type": "number"
+        },
+        "scheduleLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "pillar", "targetDaysPerWeek", "scheduleLabel", "active", "createdAt", "updatedAt"]
+    },
+    "HabitLog": {
+      "title": "HabitLog",
+      "description": "Compact per-day completion record for a habit.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "habitId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "habitId", "date", "completed", "createdAt", "updatedAt"]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "A key dated event, trip, deadline, or checkpoint across 2027.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "quarter": {
+          "type": "string",
+          "enum": ["Q1", "Q2", "Q3", "Q4"]
+        },
+        "pillar": {
+          "type": "string",
+          "enum": ["health", "career", "finance", "learning", "creativity", "home", "relationships", "fun", "custom"]
+        },
+        "customCategory": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "date", "quarter", "pillar", "completed", "note", "createdAt", "updatedAt"]
+    },
+    "QuarterlyPlan": {
+      "title": "QuarterlyPlan",
+      "description": "AI-generated or user-edited 2027 quarterly theme, personal philosophy, and milestone strategy.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quarter": {
+          "type": "string",
+          "enum": ["Q1", "Q2", "Q3", "Q4"]
+        },
+        "theme": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "philosophy": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "focusSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "quarter", "theme", "philosophy", "focusSummary", "createdAt", "updatedAt"]
+    },
+    "MonthlyPlan": {
+      "title": "MonthlyPlan",
+      "description": "AI-generated or user-edited 2027 monthly overview and concrete action steps.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "monthKey": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "quarter": {
+          "type": "string",
+          "enum": ["Q1", "Q2", "Q3", "Q4"]
+        },
+        "theme": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "focusNote": {
+          "type": "string",
+          "maxLength": 700
+        },
+        "actionSteps": {
+          "type": "array",
+          "description": "Up to 8 actionable monthly steps derived from quarterly milestones."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "monthKey", "quarter", "theme", "focusNote", "actionSteps", "createdAt", "updatedAt"]
+    },
+    "WeeklyCheckin": {
+      "title": "WeeklyCheckin",
+      "description": "Weekly pace review confirming whether 2027 goals are ahead, on track, or off track.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "weekStart": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "overallStatus": {
+          "type": "string",
+          "enum": ["ahead", "on_track", "off_track"]
+        },
+        "wins": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "blockers": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "nextWeekFocus": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "goalSnapshot": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "aiAdvice": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "weekStart", "overallStatus", "wins", "blockers", "nextWeekFocus", "goalSnapshot", "aiAdvice", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Daily check-in with mood, energy, sleep, highlights, and reflection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "mood": {
+          "type": "number"
+        },
+        "energy": {
+          "type": "number"
+        },
+        "sleepHours": {
+          "type": "number"
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Bounded list of up to 5 daily wins or priorities."
+        },
+        "reflection": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "mood", "energy", "sleepHours", "highlights", "reflection", "createdAt", "updatedAt"]
+    },
+    "MetricLog": {
+      "title": "MetricLog",
+      "description": "Personal KPI snapshot for tracking savings, fitness, reading, or deep work across 2027.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["savings", "fitness", "reading", "focus", "custom"]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "category", "label", "value", "unit", "date", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile, focus categories, onboarding state, and preferences."
+    },
+    "/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "User-owned 2027 annual and quarterly goals with pace status."
+    },
+    "/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "User-owned recurring habits."
+    },
+    "/habitLogs/{logId}": {
+      "schema": { "$ref": "#/entities/HabitLog" },
+      "description": "Per-day habit completion records referencing parent habits owned by the user."
+    },
+    "/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/Milestone" },
+      "description": "User-owned dated 2027 milestones and roadmap checkpoints."
+    },
+    "/quarterlyPlans/{planId}": {
+      "schema": { "$ref": "#/entities/QuarterlyPlan" },
+      "description": "User-owned quarterly roadmap themes, philosophies, and milestone distribution notes."
+    },
+    "/monthlyPlans/{planId}": {
+      "schema": { "$ref": "#/entities/MonthlyPlan" },
+      "description": "User-owned monthly overview themes, focus notes, and step breakdowns."
+    },
+    "/weeklyCheckins/{checkinId}": {
+      "schema": { "$ref": "#/entities/WeeklyCheckin" },
+      "description": "User-owned weekly goal pace check-ins and AI coaching notes."
+    },
+    "/journalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "User-owned daily check-ins, mood/energy logs, and reflections."
+    },
+    "/metricLogs/{metricLogId}": {
+      "schema": { "$ref": "#/entities/MetricLog" },
+      "description": "User-owned KPI snapshots across savings, fitness, reading, focus, or custom metrics."
+    }
+  }
+}
